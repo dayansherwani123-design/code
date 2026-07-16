@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Playground of Sound — Interactive Instruments</title>
+<style>
+  :root {
+    --bg: #0d0b1e;
+    --bg2: #16123a;
+    --panel: rgba(255, 255, 255, 0.05);
+    --panel-border: rgba(255, 255, 255, 0.12);
+    --accent: #ff5ea3;
+    --accent2: #5ee0ff;
+    --accent3: #ffd45e;
+    --text: #f4f2ff;
+    --muted: #9a95c4;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: radial-gradient(circle at 20% 10%, #241a55 0%, var(--bg) 55%),
+                radial-gradient(circle at 90% 90%, #3a1150 0%, transparent 60%);
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  header {
+    text-align: center;
+    padding: 40px 20px 10px;
+  }
+
+  header h1 {
+    font-size: clamp(2rem, 5vw, 3.4rem);
+    font-weight: 800;
+    letter-spacing: -1px;
+    background: linear-gradient(90deg, var(--accent), var(--accent3), var(--accent2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  header p {
+    color: var(--muted);
+    margin-top: 10px;
+    font-size: 1.05rem;
+  }
+
+  /* Tabs */
+  nav {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    padding: 26px 16px;
+  }
+
+  .tab {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    padding: 12px 22px;
+    border-radius: 40px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .12s ease, background .2s ease, box-shadow .2s ease;
+    backdrop-filter: blur(6px);
+  }
+  .tab:hover { transform: translateY(-2px); background: rgba(255,255,255,0.1); }
+  .tab.active {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-color: transparent;
+    box-shadow: 0 8px 26px rgba(255, 94, 163, 0.4);
+    color: #16123a;
+  }
+
+  main { max-width: 980px; margin: 0 auto; padding: 0 18px 80px; }
+
+  .instrument {
+    display: none;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 24px;
+    padding: 30px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+    animation: fade .35s ease;
+  }
+  .instrument.active { display: block; }
+
+  @keyframes fade { from { opacity: 0; transform: translateY(12px);} to {opacity:1; transform: none;} }
+
+  .instrument h2 { font-size: 1.5rem; margin-bottom: 6px; }
+  .hint { color: var(--muted); font-size: .95rem; margin-bottom: 24px; }
+  .hint kbd {
+    background: rgba(255,255,255,0.12);
+    border: 1px solid var(--panel-border);
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-family: inherit;
+    font-size: .85rem;
+  }
+
+  /* ---------- Piano ---------- */
+  .piano {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    height: 220px;
+    user-select: none;
+    padding: 0 6px;
+  }
+  .key {
+    position: relative;
+    cursor: pointer;
+    transition: background .05s, transform .05s;
+  }
+  .key.white {
+    width: 58px;
+    height: 220px;
+    background: linear-gradient(#fff, #e9e6f5);
+    border: 1px solid #c9c4e0;
+    border-radius: 0 0 8px 8px;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 12px;
+    color: #6b6690;
+    font-weight: 700;
+    font-size: .8rem;
+  }
+  .key.white.pressed { background: linear-gradient(#ffd9ea, #ff9dc7); transform: translateY(2px); }
+  .key.black {
+    width: 36px;
+    height: 135px;
+    background: linear-gradient(#333, #050505);
+    border-radius: 0 0 6px 6px;
+    margin: 0 -18px;
+    z-index: 2;
+    color: #cfc8ff;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 10px;
+    font-size: .7rem;
+    font-weight: 700;
+  }
+  .key.black.pressed { background: linear-gradient(#7a3d90, #4a1e60); transform: translateY(2px); }
+
+  /* ---------- Drums ---------- */
+  .pads {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .pad {
+    aspect-ratio: 1;
+    border-radius: 18px;
+    border: 1px solid var(--panel-border);
+    background: linear-gradient(145deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-weight: 700;
+    transition: transform .06s, box-shadow .1s, background .1s;
+  }
+  .pad .emoji { font-size: 2rem; }
+  .pad .label { font-size: .85rem; }
+  .pad .kbd { color: var(--muted); font-size: .72rem; font-weight: 500; }
+  .pad.hit {
+    transform: scale(.94);
+    background: linear-gradient(145deg, var(--accent), var(--accent2));
+    box-shadow: 0 0 30px rgba(255,94,163,0.6);
+    color: #16123a;
+  }
+
+  /* ---------- Xylophone ---------- */
+  .xylo {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 10px;
+    height: 260px;
+    user-select: none;
+  }
+  .bar {
+    width: 62px;
+    border-radius: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 14px;
+    color: rgba(0,0,0,0.55);
+    font-weight: 800;
+    transition: transform .07s, filter .1s;
+  }
+  .bar.pressed { transform: translateY(6px) scaleY(.97); filter: brightness(1.35); }
+
+  /* ---------- Theremin ---------- */
+  .theremin-wrap { text-align: center; }
+  #thereminPad {
+    width: 100%;
+    max-width: 760px;
+    height: 300px;
+    border-radius: 20px;
+    background:
+      linear-gradient(0deg, rgba(94,224,255,0.06), rgba(255,94,163,0.06)),
+      repeating-linear-gradient(90deg, transparent 0, transparent 39px, rgba(255,255,255,0.05) 40px),
+      repeating-linear-gradient(0deg, transparent 0, transparent 39px, rgba(255,255,255,0.05) 40px);
+    border: 1px solid var(--panel-border);
+    cursor: crosshair;
+    touch-action: none;
+    display: block;
+    margin: 0 auto;
+  }
+  .readout { margin-top: 16px; color: var(--muted); font-size: .95rem; }
+  .readout b { color: var(--accent2); }
+
+  /* Shared controls */
+  .controls {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 26px;
+    padding-top: 20px;
+    border-top: 1px solid var(--panel-border);
+  }
+  .control { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; color: var(--muted); }
+  .control select, .control input[type=range] { cursor: pointer; }
+  select {
+    background: var(--bg2);
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: inherit;
+  }
+  input[type=range] { accent-color: var(--accent); width: 160px; }
+
+  footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 10px 20px 50px; }
+
+  .badge {
+    display: inline-block;
+    background: rgba(255,212,94,0.15);
+    color: var(--accent3);
+    border: 1px solid rgba(255,212,94,0.35);
+    border-radius: 30px;
+    padding: 6px 16px;
+    font-size: .85rem;
+    margin-top: 14px;
+  }
+
+  @media (max-width: 620px) {
+    .key.white { width: 44px; }
+    .key.black { width: 28px; margin: 0 -14px; }
+    .pads { grid-template-columns: repeat(2, 1fr); }
+    .bar { width: 40px; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🎵 Playground of Sound</h1>
+    <p>Play real instruments with your mouse or keyboard — no downloads, all in your browser.</p>
+    <div class="badge" id="audioBadge">Click anywhere to start the audio engine 🔊</div>
+  </header>
+
+  <nav>
+    <button class="tab active" data-target="piano">🎹 Piano</button>
+    <button class="tab" data-target="drums">🥁 Drum Machine</button>
+    <button class="tab" data-target="xylophone">🎼 Xylophone</button>
+    <button class="tab" data-target="theremin">👋 Theremin</button>
+  </nav>
+
+  <main>
+    <!-- PIANO -->
+    <section class="instrument active" id="piano">
+      <h2>Piano</h2>
+      <p class="hint">Click keys or use your keyboard row
+        <kbd>A</kbd><kbd>W</kbd><kbd>S</kbd><kbd>E</kbd><kbd>D</kbd><kbd>F</kbd><kbd>T</kbd><kbd>G</kbd><kbd>Y</kbd><kbd>H</kbd><kbd>U</kbd><kbd>J</kbd><kbd>K</kbd>
+      </p>
+      <div class="piano" id="pianoKeys"></div>
+      <div class="controls">
+        <div class="control">
+          <label for="pianoWave">Tone</label>
+          <select id="pianoWave">
+            <option value="triangle">Soft (triangle)</option>
+            <option value="sine">Pure (sine)</option>
+            <option value="square">Retro (square)</option>
+            <option value="sawtooth">Bright (sawtooth)</option>
+          </select>
+        </div>
+        <div class="control">
+          <label for="pianoVol">Volume</label>
+          <input type="range" id="pianoVol" min="0" max="1" step="0.01" value="0.6">
+        </div>
+      </div>
+    </section>
+
+    <!-- DRUMS -->
+    <section class="instrument" id="drums">
+      <h2>Drum Machine</h2>
+      <p class="hint">Tap the pads or hit keys <kbd>1</kbd>–<kbd>8</kbd> to lay down a beat.</p>
+      <div class="pads" id="drumPads"></div>
+    </section>
+
+    <!-- XYLOPHONE -->
+    <section class="instrument" id="xylophone">
+      <h2>Xylophone</h2>
+      <p class="hint">Strike the colorful bars with your mouse, or use keys <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd><kbd>B</kbd><kbd>N</kbd><kbd>M</kbd><kbd>,</kbd>.</p>
+      <div class="xylo" id="xyloBars"></div>
+    </section>
+
+    <!-- THEREMIN -->
+    <section class="instrument" id="theremin">
+      <h2>Theremin</h2>
+      <p class="hint">Move your mouse over the pad — <b>left/right</b> changes pitch, <b>up/down</b> changes volume. Hold the button (or just move) to play.</p>
+      <div class="theremin-wrap">
+        <canvas id="thereminPad" width="760" height="300"></canvas>
+        <div class="readout">Pitch: <b id="thPitch">—</b> · Volume: <b id="thVol">—</b></div>
+      </div>
+      <div class="controls">
+        <div class="control">
+          <label for="thWave">Tone</label>
+          <select id="thWave">
+            <option value="sine">Pure (sine)</option>
+            <option value="triangle">Soft (triangle)</option>
+            <option value="sawtooth">Bright (sawtooth)</option>
+            <option value="square">Retro (square)</option>
+          </select>
+        </div>
+        <div class="control">
+          <label><input type="checkbox" id="thHold"> Play continuously (no click needed)</label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>Built with the Web Audio API 🎧 — turn up your speakers and have fun.</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- Audio engine ---------- */
+  let ctx = null;
+  let master = null;
+  function ensureAudio() {
+    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.9;
+    master.connect(ctx.destination);
+    document.getElementById("audioBadge").textContent = "Audio ready — go make some noise! 🎶";
+    document.getElementById("audioBadge").style.opacity = "0.6";
+  }
+  document.addEventListener("pointerdown", ensureAudio, { once: false });
+  document.addEventListener("keydown", ensureAudio, { once: false });
+
+  // Convert a note name (e.g. "A4") to frequency
+  function noteToFreq(note) {
+    const map = { C:0, "C#":1, D:2, "D#":3, E:4, F:5, "F#":6, G:7, "G#":8, A:9, "A#":10, B:11 };
+    const m = note.match(/^([A-G]#?)(\d)$/);
+    const semis = map[m[1]] + (parseInt(m[2], 10) + 1) * 12;
+    return 440 * Math.pow(2, (semis - 69) / 12);
+  }
+
+  // Play a pitched tone with an envelope
+  function playTone(freq, { wave = "triangle", dur = 0.8, vol = 0.6, attack = 0.005, release = 0.4 } = {}) {
+    if (!ctx) ensureAudio();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = wave;
+    osc.frequency.value = freq;
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(vol, now + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain).connect(master);
+    osc.start(now);
+    osc.stop(now + dur + release);
+  }
+
+  /* ---------- Tabs ---------- */
+  const tabs = document.querySelectorAll(".tab");
+  const sections = document.querySelectorAll(".instrument");
+  tabs.forEach(t => t.addEventListener("click", () => {
+    tabs.forEach(x => x.classList.remove("active"));
+    sections.forEach(s => s.classList.remove("active"));
+    t.classList.add("active");
+    document.getElementById(t.dataset.target).classList.add("active");
+  }));
+
+  /* ---------- Piano ---------- */
+  // One octave + a bit. white/black layout with keyboard bindings.
+  const pianoLayout = [
+    { note: "C4", type: "white", key: "a" },
+    { note: "C#4", type: "black", key: "w" },
+    { note: "D4", type: "white", key: "s" },
+    { note: "D#4", type: "black", key: "e" },
+    { note: "E4", type: "white", key: "d" },
+    { note: "F4", type: "white", key: "f" },
+    { note: "F#4", type: "black", key: "t" },
+    { note: "G4", type: "white", key: "g" },
+    { note: "G#4", type: "black", key: "y" },
+    { note: "A4", type: "white", key: "h" },
+    { note: "A#4", type: "black", key: "u" },
+    { note: "B4", type: "white", key: "j" },
+    { note: "C5", type: "white", key: "k" }
+  ];
+  const pianoEl = document.getElementById("pianoKeys");
+  const pianoKeyMap = {};
+  const pianoWaveEl = document.getElementById("pianoWave");
+  const pianoVolEl = document.getElementById("pianoVol");
+
+  pianoLayout.forEach(k => {
+    const div = document.createElement("div");
+    div.className = "key " + k.type;
+    div.textContent = k.key.toUpperCase();
+    div.dataset.note = k.note;
+    pianoKeyMap[k.key] = div;
+    div.addEventListener("pointerdown", e => { e.preventDefault(); pressPiano(div); });
+    div.addEventListener("pointerup", () => div.classList.remove("pressed"));
+    div.addEventListener("pointerleave", () => div.classList.remove("pressed"));
+    pianoEl.appendChild(div);
+  });
+
+  function pressPiano(div) {
+    div.classList.add("pressed");
+    playTone(noteToFreq(div.dataset.note), {
+      wave: pianoWaveEl.value,
+      vol: parseFloat(pianoVolEl.value),
+      dur: 1.1,
+      release: 0.5
+    });
+    setTimeout(() => div.classList.remove("pressed"), 160);
+  }
+
+  /* ---------- Drums ---------- */
+  const drumDefs = [
+    { name: "Kick",    emoji: "🦵", key: "1", type: "kick" },
+    { name: "Snare",   emoji: "🥁", key: "2", type: "snare" },
+    { name: "Hi-Hat",  emoji: "🎩", key: "3", type: "hat" },
+    { name: "Open Hat",emoji: "👒", key: "4", type: "openhat" },
+    { name: "Tom",     emoji: "🛢️", key: "5", type: "tom" },
+    { name: "Clap",    emoji: "👏", key: "6", type: "clap" },
+    { name: "Cowbell", emoji: "🔔", key: "7", type: "cowbell" },
+    { name: "Crash",   emoji: "💥", key: "8", type: "crash" }
+  ];
+  const drumEl = document.getElementById("drumPads");
+  const drumKeyMap = {};
+  drumDefs.forEach(d => {
+    const pad = document.createElement("div");
+    pad.className = "pad";
+    pad.innerHTML = `<span class="emoji">${d.emoji}</span><span class="label">${d.name}</span><span class="kbd">key ${d.key}</span>`;
+    pad.addEventListener("pointerdown", e => { e.preventDefault(); hitDrum(pad, d.type); });
+    drumKeyMap[d.key] = { pad, type: d.type };
+    drumEl.appendChild(pad);
+  });
+
+  function hitDrum(pad, type) {
+    if (!ctx) ensureAudio();
+    pad.classList.add("hit");
+    setTimeout(() => pad.classList.remove("hit"), 110);
+    drumSound(type);
+  }
+
+  function noiseBuffer(duration) {
+    const len = Math.floor(ctx.sampleRate * duration);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+
+  function drumSound(type) {
+    const now = ctx.currentTime;
+    if (type === "kick") {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(150, now);
+      o.frequency.exponentialRampToValueAtTime(45, now + 0.18);
+      g.gain.setValueAtTime(1, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+      o.connect(g).connect(master); o.start(now); o.stop(now + 0.4);
+    } else if (type === "tom") {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(220, now);
+      o.frequency.exponentialRampToValueAtTime(90, now + 0.25);
+      g.gain.setValueAtTime(0.8, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      o.connect(g).connect(master); o.start(now); o.stop(now + 0.35);
+    } else if (type === "snare" || type === "clap") {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer(0.2);
+      const hp = ctx.createBiquadFilter();
+      hp.type = "highpass"; hp.frequency.value = type === "clap" ? 1200 : 1000;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(type === "clap" ? 0.7 : 0.9, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + (type === "clap" ? 0.12 : 0.2));
+      src.connect(hp).connect(g).connect(master); src.start(now);
+      if (type === "snare") {
+        const o = ctx.createOscillator(), og = ctx.createGain();
+        o.type = "triangle"; o.frequency.value = 180;
+        og.gain.setValueAtTime(0.4, now);
+        og.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        o.connect(og).connect(master); o.start(now); o.stop(now + 0.15);
+      }
+    } else if (type === "hat" || type === "openhat" || type === "crash") {
+      const dur = type === "hat" ? 0.05 : (type === "openhat" ? 0.3 : 0.9);
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer(dur + 0.05);
+      const hp = ctx.createBiquadFilter();
+      hp.type = "highpass"; hp.frequency.value = type === "crash" ? 5000 : 8000;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(type === "crash" ? 0.5 : 0.4, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(hp).connect(g).connect(master); src.start(now);
+    } else if (type === "cowbell") {
+      [560, 845].forEach(f => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "square"; o.frequency.value = f;
+        g.gain.setValueAtTime(0.25, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        o.connect(g).connect(master); o.start(now); o.stop(now + 0.25);
+      });
+    }
+  }
+
+  /* ---------- Xylophone ---------- */
+  const xyloDefs = [
+    { note: "C5", key: "z", color: "#ff4d6d" },
+    { note: "D5", key: "x", color: "#ff922b" },
+    { note: "E5", key: "c", color: "#ffd43b" },
+    { note: "F5", key: "v", color: "#69db7c" },
+    { note: "G5", key: "b", color: "#38d9a9" },
+    { note: "A5", key: "n", color: "#4dabf7" },
+    { note: "B5", key: "m", color: "#9775fa" },
+    { note: "C6", key: ",", color: "#f783ac" }
+  ];
+  const xyloEl = document.getElementById("xyloBars");
+  const xyloKeyMap = {};
+  xyloDefs.forEach((x, i) => {
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.style.background = `linear-gradient(180deg, ${x.color}, ${x.color}cc)`;
+    bar.style.height = (240 - i * 16) + "px";
+    bar.style.boxShadow = `0 6px 18px ${x.color}55`;
+    bar.textContent = x.key === "," ? "," : x.key.toUpperCase();
+    bar.dataset.note = x.note;
+    xyloKeyMap[x.key] = bar;
+    bar.addEventListener("pointerdown", e => { e.preventDefault(); strikeXylo(bar); });
+    xyloEl.appendChild(bar);
+  });
+
+  function strikeXylo(bar) {
+    bar.classList.add("pressed");
+    // Xylophone = bright short tone with a quick metallic decay
+    playTone(noteToFreq(bar.dataset.note), { wave: "sine", dur: 0.9, vol: 0.5, release: 0.3 });
+    playTone(noteToFreq(bar.dataset.note) * 2.01, { wave: "sine", dur: 0.35, vol: 0.15, release: 0.2 });
+    setTimeout(() => bar.classList.remove("pressed"), 130);
+  }
+
+  /* ---------- Theremin ---------- */
+  const canvas = document.getElementById("thereminPad");
+  const cctx = canvas.getContext("2d");
+  const thWaveEl = document.getElementById("thWave");
+  const thHoldEl = document.getElementById("thHold");
+  const thPitchEl = document.getElementById("thPitch");
+  const thVolEl = document.getElementById("thVol");
+  let thOsc = null, thGain = null, thActive = false, thPos = null;
+
+  function startTheremin() {
+    if (!ctx) ensureAudio();
+    if (thOsc) return;
+    thOsc = ctx.createOscillator();
+    thGain = ctx.createGain();
+    thOsc.type = thWaveEl.value;
+    thGain.gain.value = 0.0001;
+    thOsc.connect(thGain).connect(master);
+    thOsc.start();
+    thActive = true;
+  }
+  function stopTheremin() {
+    if (!thOsc) return;
+    const now = ctx.currentTime;
+    thGain.gain.cancelScheduledValues(now);
+    thGain.gain.setValueAtTime(thGain.gain.value, now);
+    thGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+    thOsc.stop(now + 0.1);
+    thOsc = null; thGain = null; thActive = false;
+    thPitchEl.textContent = "—"; thVolEl.textContent = "—";
+  }
+
+  function updateTheremin(x, y) {
+    const rect = canvas.getBoundingClientRect();
+    const px = Math.max(0, Math.min(1, (x - rect.left) / rect.width));
+    const py = Math.max(0, Math.min(1, (y - rect.top) / rect.height));
+    thPos = { px, py };
+    // pitch: 130Hz -> 1000Hz across the pad
+    const freq = 130 * Math.pow(1000 / 130, px);
+    const vol = (1 - py) * 0.5;
+    if (thOsc) {
+      const now = ctx.currentTime;
+      thOsc.type = thWaveEl.value;
+      thOsc.frequency.setTargetAtTime(freq, now, 0.02);
+      thGain.gain.setTargetAtTime(Math.max(0.0001, vol), now, 0.02);
+    }
+    thPitchEl.textContent = Math.round(freq) + " Hz";
+    thVolEl.textContent = Math.round((1 - py) * 100) + "%";
+  }
+
+  canvas.addEventListener("pointerdown", e => {
+    ensureAudio(); startTheremin(); updateTheremin(e.clientX, e.clientY);
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", e => {
+    if (thHoldEl.checked && !thActive) { startTheremin(); }
+    if (thActive || thHoldEl.checked) updateTheremin(e.clientX, e.clientY);
+  });
+  canvas.addEventListener("pointerup", () => { if (!thHoldEl.checked) stopTheremin(); });
+  canvas.addEventListener("pointerleave", () => { if (!thHoldEl.checked) stopTheremin(); });
+  thHoldEl.addEventListener("change", () => { if (!thHoldEl.checked) stopTheremin(); });
+
+  // Visual glow follower for the theremin
+  function drawTheremin() {
+    cctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (thPos && (thActive || thHoldEl.checked)) {
+      const x = thPos.px * canvas.width;
+      const y = thPos.py * canvas.height;
+      const grad = cctx.createRadialGradient(x, y, 4, x, y, 90);
+      grad.addColorStop(0, "rgba(94,224,255,0.9)");
+      grad.addColorStop(1, "rgba(255,94,163,0)");
+      cctx.fillStyle = grad;
+      cctx.beginPath(); cctx.arc(x, y, 90, 0, Math.PI * 2); cctx.fill();
+      cctx.fillStyle = "#fff";
+      cctx.beginPath(); cctx.arc(x, y, 6, 0, Math.PI * 2); cctx.fill();
+    }
+    requestAnimationFrame(drawTheremin);
+  }
+  drawTheremin();
+
+  /* ---------- Global keyboard ---------- */
+  const pressedKeys = new Set();
+  window.addEventListener("keydown", e => {
+    if (e.repeat) return;
+    const k = e.key.toLowerCase();
+    ensureAudio();
+    const activeTab = document.querySelector(".tab.active").dataset.target;
+
+    if (activeTab === "piano" && pianoKeyMap[k]) { pressPiano(pianoKeyMap[k]); e.preventDefault(); }
+    else if (activeTab === "drums" && drumKeyMap[k]) { hitDrum(drumKeyMap[k].pad, drumKeyMap[k].type); e.preventDefault(); }
+    else if (activeTab === "xylophone" && xyloKeyMap[k]) { strikeXylo(xyloKeyMap[k]); e.preventDefault(); }
+
+    // Number keys 1-4 switch tabs quickly when nothing else grabs them (drums use 1-8, so only on non-drum tabs)
+    pressedKeys.add(k);
+  });
+  window.addEventListener("keyup", e => pressedKeys.delete(e.key.toLowerCase()));
+})();
+</script>
+</body>
+</html>
